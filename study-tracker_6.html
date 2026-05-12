@@ -1,0 +1,2217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitácora · Tracker de estudio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Inter+Tight:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root,
+  [data-theme="light"] {
+    --bg: #f4efe6;
+    --bg-deep: #ebe3d3;
+    --ink: #1a1612;
+    --ink-soft: #4a3f33;
+    --ink-mute: #8a7d6b;
+    --paper: #fbf8f1;
+    --accent: #c2410c;
+    --accent-deep: #7c2d12;
+    --accent-soft: #fed7aa;
+    --line: #d4c9b3;
+    --line-soft: #e5dcc7;
+    --ok: #4d7c0f;
+    --warn: #b45309;
+    --danger: #991b1b;
+    --grain-opacity: 0.4;
+    --shadow-sm: 0 1px 2px rgba(26,22,18,0.06);
+    --shadow: 0 4px 12px rgba(26,22,18,0.08), 0 1px 3px rgba(26,22,18,0.06);
+    --shadow-lg: 0 24px 48px -12px rgba(26,22,18,0.18), 0 8px 16px rgba(26,22,18,0.08);
+    --today-bg: linear-gradient(180deg, var(--paper) 0%, #fff7ed 100%);
+    --ambient-1: rgba(194, 65, 12, 0.04);
+    --ambient-2: rgba(124, 45, 18, 0.05);
+  }
+
+  [data-theme="dark"] {
+    --bg: #15110d;
+    --bg-deep: #1c1813;
+    --ink: #f0e9da;
+    --ink-soft: #b8ad96;
+    --ink-mute: #756a57;
+    --paper: #1e1a14;
+    --accent: #f97316;
+    --accent-deep: #fb923c;
+    --accent-soft: #431407;
+    --line: #2e2820;
+    --line-soft: #25201a;
+    --ok: #84cc16;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --grain-opacity: 0.25;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
+    --shadow: 0 4px 12px rgba(0,0,0,0.4), 0 1px 3px rgba(0,0,0,0.3);
+    --shadow-lg: 0 24px 48px -12px rgba(0,0,0,0.6), 0 8px 16px rgba(0,0,0,0.4);
+    --today-bg: linear-gradient(180deg, var(--paper) 0%, #1f1410 100%);
+    --ambient-1: rgba(249, 115, 22, 0.06);
+    --ambient-2: rgba(251, 146, 60, 0.04);
+  }
+
+  html { transition: background-color 0.4s ease; }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'Inter Tight', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    overflow: hidden;
+    background-image:
+      radial-gradient(circle at 20% 10%, var(--ambient-1), transparent 40%),
+      radial-gradient(circle at 80% 90%, var(--ambient-2), transparent 50%);
+    transition: background-color 0.4s ease, color 0.4s ease;
+  }
+
+  /* paper grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    transition: opacity 0.4s ease;
+  }
+
+  /* universal transition for theme-aware surfaces */
+  .panel-left, .panel-right, .panel-center,
+  .weekly-goal, .timer-card, .day-cell, .subject-chip,
+  .day-modal-inner, .bell-inner, .subj-modal-inner, .session-row,
+  .config-item input, .goal-input, .subj-form input[type=text] {
+    transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease, box-shadow 0.4s ease;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 380px 1fr 360px;
+    height: 100vh;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ============ LEFT PANEL — TIMER ============ */
+  .panel-left {
+    background: var(--paper);
+    border-right: 1px solid var(--line);
+    padding: 32px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    overflow-y: auto;
+    box-shadow: 4px 0 24px -8px rgba(0,0,0,0.08);
+    z-index: 2;
+    position: relative;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .brand-mark {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 28px;
+    font-style: italic;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .brand-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+
+  .weekly-goal {
+    background: linear-gradient(135deg, var(--bg-deep) 0%, var(--paper) 100%);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 18px 20px;
+    position: relative;
+  }
+  .goal-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-bottom: 10px;
+  }
+  .goal-numbers {
+    font-family: 'Fraunces', serif;
+    font-size: 32px;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .goal-numbers .of {
+    font-size: 18px;
+    color: var(--ink-mute);
+  }
+  .goal-numbers .target {
+    font-size: 18px;
+    color: var(--ink-soft);
+  }
+  .goal-bar {
+    height: 4px;
+    background: var(--line-soft);
+    border-radius: 2px;
+    margin-top: 12px;
+    overflow: hidden;
+    position: relative;
+  }
+  .goal-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-deep) 100%);
+    border-radius: 2px;
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .goal-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 11px;
+    color: var(--ink-mute);
+  }
+  .goal-input {
+    width: 48px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    padding: 3px 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink);
+    border-radius: 2px;
+    text-align: center;
+  }
+
+  .subject-select {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .subject-select label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .subject-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .subject-chip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    font-size: 12px;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Inter Tight', sans-serif;
+    position: relative;
+  }
+  .subject-chip:hover {
+    border-color: var(--ink-mute);
+  }
+  .subject-chip.active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+  .subject-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .subject-add {
+    border-style: dashed;
+    color: var(--ink-mute);
+  }
+  .subject-remove {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin-left: -2px;
+    margin-right: -4px;
+    font-size: 14px;
+    line-height: 1;
+    transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+  .subject-chip:hover .subject-remove {
+    opacity: 0.55;
+  }
+  .subject-remove:hover {
+    opacity: 1 !important;
+    background: var(--danger);
+    color: #fff;
+  }
+
+  .timer-card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .timer-card.running {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 8px 24px rgba(194,65,12,0.12);
+  }
+  .timer-card.break {
+    border-color: var(--ok);
+    box-shadow: 0 0 0 1px var(--ok), 0 8px 24px rgba(77,124,15,0.12);
+  }
+  .timer-phase {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .timer-display-wrap {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .timer-display {
+    font-family: 'Fraunces', serif;
+    font-weight: 300;
+    font-size: 60px;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+    position: relative;
+    z-index: 1;
+  }
+  .timer-ring {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: 0.55;
+  }
+  .timer-ring circle {
+    fill: none;
+    stroke-width: 1;
+    stroke-linecap: round;
+  }
+  .timer-ring .track { stroke: var(--line-soft); }
+  .timer-ring .progress {
+    stroke: var(--accent);
+    transition: stroke-dashoffset 1s linear;
+    transform: rotate(-90deg);
+    transform-origin: center;
+  }
+  .timer-card.break .timer-ring .progress { stroke: var(--ok); }
+
+  .timer-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .btn {
+    padding: 10px 18px;
+    border-radius: 4px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+  .btn:active { transform: translateY(0); }
+  .btn.ghost {
+    background: transparent;
+    color: var(--ink);
+  }
+  .btn.ghost:hover { background: var(--bg-deep); }
+  .btn.accent {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn.accent:hover { background: var(--accent-deep); border-color: var(--accent-deep); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .pomodoro-config {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+  }
+  .config-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .config-item label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .config-item input {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 6px 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--ink);
+    width: 100%;
+  }
+
+  /* ============ CENTER PANEL — CALENDAR ============ */
+  .panel-center {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(ellipse 100% 80% at 50% 50%, var(--bg) 30%, rgba(0,0,0,0.06) 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(0,0,0,0.04),
+      inset 14px 0 28px -18px rgba(0,0,0,0.18),
+      inset -14px 0 28px -18px rgba(0,0,0,0.18);
+  }
+  [data-theme="dark"] .panel-center {
+    background:
+      radial-gradient(ellipse 100% 80% at 50% 50%, var(--bg) 30%, rgba(0,0,0,0.5) 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,0.02),
+      inset 14px 0 28px -18px rgba(0,0,0,0.6),
+      inset -14px 0 28px -18px rgba(0,0,0,0.6);
+  }
+
+  .calendar-header {
+    padding: 32px 40px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .calendar-title {
+    font-family: 'Fraunces', serif;
+    font-size: 38px;
+    font-weight: 400;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    line-height: 1;
+  }
+  .calendar-title em {
+    font-style: italic;
+    font-weight: 300;
+    color: var(--accent-deep);
+  }
+  .calendar-meta {
+    text-align: right;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .calendar-meta .big {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 22px;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    color: var(--ink);
+    margin-top: 4px;
+  }
+
+  .weeks-viewport {
+    flex: 1;
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    padding: 50vh 40px;
+    position: relative;
+  }
+  .weeks-viewport::-webkit-scrollbar { display: none; }
+
+  /* fade top/bottom */
+  .panel-center::before,
+  .panel-center::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    height: 120px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .panel-center::before {
+    top: 110px;
+    background: linear-gradient(to bottom, var(--bg) 0%, transparent 100%);
+  }
+  .panel-center::after {
+    bottom: 0;
+    background: linear-gradient(to top, var(--bg) 0%, transparent 100%);
+  }
+
+  .week-row {
+    scroll-snap-align: center;
+    display: grid;
+    grid-template-columns: 90px repeat(7, 1fr);
+    gap: 8px;
+    margin: 20px 0;
+    transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity: 0.32;
+    transform: scale(0.74);
+    filter: blur(0.5px);
+    transform-origin: center center;
+  }
+  .week-row.focused {
+    opacity: 1;
+    transform: scale(1.08);
+    filter: blur(0);
+    margin: 36px 0;
+    z-index: 2;
+    position: relative;
+  }
+  .week-row.adjacent {
+    opacity: 0.62;
+    transform: scale(0.86);
+    filter: blur(0);
+  }
+
+  .week-label {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-right: 14px;
+    border-right: 1px solid var(--line-soft);
+    text-align: right;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 3px;
+    padding-left: 8px;
+  }
+  .week-label:hover {
+    background: var(--bg-deep);
+  }
+  .week-label:hover .range-top {
+    color: var(--accent);
+  }
+  .week-label .range-top {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink-soft);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+  }
+  .week-label .range-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--ink-mute);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+  .week-row.focused .week-label .range-top {
+    color: var(--accent-deep);
+    font-size: 20px;
+  }
+  .week-row.focused .week-label .range-sub {
+    color: var(--ink-soft);
+  }
+
+  .day-cell {
+    background: var(--paper);
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    padding: 10px 8px;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+    overflow: hidden;
+    min-height: 64px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .week-row.focused .day-cell {
+    min-height: 96px;
+    padding: 12px 12px;
+  }
+  .day-cell:hover {
+    border-color: var(--ink-soft);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+  .day-cell.today {
+    border-color: var(--accent);
+    background: var(--today-bg);
+  }
+  .day-cell.today::before {
+    content: '';
+    position: absolute;
+    top: 6px; right: 6px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .day-cell.future { opacity: 0.5; }
+
+  .day-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .day-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .day-num {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    color: var(--ink-soft);
+    line-height: 1;
+  }
+  .week-row.focused .day-num {
+    font-size: 22px;
+    color: var(--ink);
+  }
+  .day-hours {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 14px;
+    color: var(--accent-deep);
+    line-height: 1;
+  }
+  .day-bars {
+    display: flex;
+    gap: 2px;
+    margin-top: 6px;
+    height: 4px;
+  }
+  .day-bar {
+    flex: 1;
+    background: var(--line-soft);
+    border-radius: 2px;
+  }
+  .day-bar.filled { background: var(--accent); }
+
+  /* ============ DAY DETAIL MODAL ============ */
+  /* content inside the modal fades in after the modal has grown */
+  .day-modal-inner > * {
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .day-modal.open .day-modal-inner > * {
+    opacity: 1;
+    transition-delay: 0.4s;
+  }
+  .day-modal.closing .day-modal-inner > * {
+    opacity: 0;
+    transition-delay: 0s;
+    transition-duration: 0.15s;
+  }
+
+  .day-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(26, 22, 18, 0);
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+    display: none;
+    z-index: 100;
+    transition: background-color 0.45s ease, backdrop-filter 0.45s ease;
+  }
+  .day-modal.open {
+    display: block;
+    background: rgba(26, 22, 18, 0.45);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  [data-theme="dark"] .day-modal.open {
+    background: rgba(0, 0, 0, 0.6);
+  }
+
+  .day-modal-inner {
+    position: absolute;
+    background: var(--paper);
+    border-radius: 4px;
+    width: 100px;
+    height: 80px;
+    overflow: hidden;
+    padding: 36px 40px;
+    box-shadow: var(--shadow-sm);
+    opacity: 0;
+    border: 1px solid var(--line);
+    top: 0;
+    left: 0;
+    transform: translate(0, 0);
+    will-change: transform, width, height, border-radius, box-shadow, opacity;
+  }
+  .day-modal.open .day-modal-inner {
+    animation: day-emerge 0.7s cubic-bezier(0.34, 1.3, 0.55, 1) forwards;
+  }
+  @keyframes day-emerge {
+    0% {
+      opacity: 0;
+      border-radius: 4px;
+      box-shadow: var(--shadow-sm);
+    }
+    18% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 1;
+      transform: var(--target-transform);
+      width: var(--target-width);
+      height: var(--target-height);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      overflow-y: auto;
+    }
+  }
+  .day-modal.closing .day-modal-inner {
+    animation: day-retreat 0.4s cubic-bezier(0.55, 0, 0.78, 0.3) forwards;
+  }
+  @keyframes day-retreat {
+    0% {
+      opacity: 1;
+      transform: var(--target-transform);
+      width: var(--target-width);
+      height: var(--target-height);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+    }
+    100% {
+      opacity: 0;
+      border-radius: 4px;
+      box-shadow: var(--shadow-sm);
+    }
+  }
+  .modal-close {
+    position: absolute;
+    top: 16px; right: 16px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--ink-mute);
+    font-size: 22px;
+    line-height: 1;
+    padding: 4px;
+  }
+  .modal-close:hover { color: var(--ink); }
+
+  .modal-date {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .modal-day-name {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 42px;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    margin-top: 4px;
+    line-height: 1;
+  }
+  .modal-total {
+    font-family: 'Fraunces', serif;
+    font-size: 56px;
+    font-weight: 300;
+    color: var(--accent-deep);
+    margin-top: 18px;
+    line-height: 1;
+  }
+  .modal-total .unit {
+    font-size: 18px;
+    color: var(--ink-mute);
+    font-style: italic;
+    margin-left: 6px;
+  }
+  .modal-section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-top: 28px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--line-soft);
+    padding-bottom: 6px;
+  }
+  .session-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .session-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--bg);
+    border-radius: 4px;
+    border-left: 3px solid var(--accent);
+  }
+  .session-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-mute);
+  }
+  .session-subj {
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .session-dur {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 16px;
+    color: var(--accent-deep);
+  }
+  .modal-empty {
+    color: var(--ink-mute);
+    font-style: italic;
+    text-align: center;
+    padding: 24px 0;
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+  }
+
+  .subj-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .subj-row {
+    display: grid;
+    grid-template-columns: 12px 1fr auto;
+    gap: 10px;
+    align-items: center;
+    padding: 6px 0;
+  }
+  .subj-row .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+  .subj-row .name { font-size: 13px; }
+  .subj-row .time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+
+  /* ============ RIGHT PANEL — STATS ============ */
+  .panel-right {
+    background: var(--paper);
+    border-left: 1px solid var(--line);
+    padding: 32px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    overflow-y: auto;
+    box-shadow: -4px 0 24px -8px rgba(0,0,0,0.08);
+    z-index: 2;
+    position: relative;
+  }
+  .stat-block { }
+  .stat-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-bottom: 10px;
+  }
+  .streak-display {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .streak-num {
+    font-family: 'Fraunces', serif;
+    font-size: 64px;
+    font-weight: 300;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--accent);
+  }
+  .streak-unit {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink-mute);
+  }
+
+  .subject-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .subj-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .subj-stat-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .subj-stat-name {
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .subj-stat-hours {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+  }
+  .subj-stat-bar {
+    height: 3px;
+    background: var(--line-soft);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .subj-stat-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .subj-stat-warn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--warn);
+    margin-top: 2px;
+  }
+
+  /* ============ POMODORO BELL MODAL ============ */
+  .bell-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(26, 22, 18, 0.55);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .bell-modal.open { display: flex; opacity: 1; }
+  .bell-inner {
+    background: var(--paper);
+    border-radius: 8px;
+    padding: 40px;
+    text-align: center;
+    max-width: 440px;
+    width: 92vw;
+    box-shadow: var(--shadow-lg);
+    transform: scale(0.85);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    border: 1px solid var(--line);
+  }
+  .bell-modal.open .bell-inner { transform: scale(1); }
+  .bell-icon {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 64px;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .bell-title {
+    font-family: 'Fraunces', serif;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+  .bell-msg {
+    color: var(--ink-soft);
+    font-size: 14px;
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+  .bell-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bell-timer {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-mute);
+    margin-top: 14px;
+    letter-spacing: 0.1em;
+  }
+
+  /* ============ TOAST ============ */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 12px 22px;
+    border-radius: 4px;
+    font-size: 13px;
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 300;
+    box-shadow: var(--shadow-lg);
+    pointer-events: none;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ============ SUBJECT MODAL ============ */
+  .subj-modal-inner {
+    background: var(--paper);
+    border-radius: 8px;
+    width: min(420px, 92vw);
+    padding: 32px 32px;
+    border: 1px solid var(--line);
+  }
+  .subj-modal-inner h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400;
+    font-size: 24px;
+    margin-bottom: 18px;
+  }
+  .subj-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .subj-form input[type=text] {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    padding: 10px 14px;
+    border-radius: 4px;
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .color-options {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .color-opt {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .color-opt:hover { transform: scale(1.1); }
+  .color-opt.selected {
+    border-color: var(--ink);
+    transform: scale(1.15);
+  }
+
+  /* ============ THEME TOGGLE ============ */
+  .theme-toggle {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    transition: all 0.3s ease;
+    box-shadow: var(--shadow-sm);
+    color: var(--ink-soft);
+  }
+  .theme-toggle:hover {
+    border-color: var(--ink-soft);
+    color: var(--ink);
+    transform: rotate(15deg) scale(1.05);
+    box-shadow: var(--shadow);
+  }
+  .theme-toggle svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.5;
+  }
+  .theme-toggle .icon-moon,
+  .theme-toggle .icon-sun {
+    position: absolute;
+    transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  [data-theme="light"] .theme-toggle .icon-moon { opacity: 1; transform: scale(1) rotate(0deg); }
+  [data-theme="light"] .theme-toggle .icon-sun { opacity: 0; transform: scale(0.4) rotate(-90deg); }
+  [data-theme="dark"] .theme-toggle .icon-moon { opacity: 0; transform: scale(0.4) rotate(90deg); }
+  [data-theme="dark"] .theme-toggle .icon-sun { opacity: 1; transform: scale(1) rotate(0deg); }
+
+  /* ============ CONFIRM MODAL ============ */
+  .confirm-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(26, 22, 18, 0);
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 250;
+    transition: background-color 0.25s ease, backdrop-filter 0.25s ease;
+  }
+  .confirm-modal.open {
+    display: flex;
+    background: rgba(26, 22, 18, 0.5);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  [data-theme="dark"] .confirm-modal.open {
+    background: rgba(0, 0, 0, 0.65);
+  }
+  .confirm-inner {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 28px 32px;
+    width: min(420px, 90vw);
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    transform: scale(0.9) translateY(8px);
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.34, 1.4, 0.55, 1);
+  }
+  .confirm-modal.open .confirm-inner {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  .confirm-inner h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400;
+    font-size: 22px;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+  .confirm-inner p {
+    color: var(--ink-soft);
+    font-size: 14px;
+    line-height: 1.5;
+    margin-bottom: 20px;
+  }
+  .confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .btn.danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+  }
+  .btn.danger:hover {
+    background: #7f1d1d;
+    border-color: #7f1d1d;
+  }
+  /* ============ END CONFIRM MODAL ============ */
+
+  /* shift calendar-meta so it doesn't collide with toggle */
+  .calendar-header { padding-right: 88px; }
+</style>
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema">
+  <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+  </svg>
+  <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="4"/>
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+  </svg>
+</button>
+
+<div class="app">
+
+  <!-- LEFT: TIMER & CONTROLS -->
+  <aside class="panel-left">
+    <div class="weekly-goal">
+      <div class="goal-label">Meta de la semana</div>
+      <div class="goal-numbers">
+        <span id="weekHours">0.0</span>
+        <span class="of">de</span>
+        <span class="target" id="weekTargetDisplay">30</span>
+        <span class="of">h</span>
+      </div>
+      <div class="goal-bar"><div class="goal-bar-fill" id="goalBar" style="width:0%"></div></div>
+      <div class="goal-controls">
+        <label for="weekTarget">Ajustar meta:</label>
+        <input class="goal-input" type="number" id="weekTarget" min="1" max="80" value="30">
+        <span>h/semana</span>
+      </div>
+    </div>
+
+    <div class="subject-select">
+      <label>Materia</label>
+      <div class="subject-list" id="subjectList"></div>
+    </div>
+
+    <div class="timer-card" id="timerCard">
+    <div class="timer-phase" id="timerPhase">Listo para empezar</div>
+    <div class="timer-display-wrap">
+      <svg class="timer-ring" viewBox="0 0 240 240">
+        <circle class="track" cx="120" cy="120" r="110"/>
+        <circle class="progress" id="timerProgress" cx="120" cy="120" r="110"
+                stroke-dasharray="691.15" stroke-dashoffset="691.15"/>
+      </svg>
+      <div class="timer-display" id="timerDisplay">45:00</div>
+    </div>
+      <div class="timer-actions">
+        <button class="btn accent" id="btnStart">Iniciar</button>
+        <button class="btn ghost" id="btnPause" disabled>Pausar</button>
+        <button class="btn ghost" id="btnStop" disabled>Detener</button>
+      </div>
+
+      <div class="pomodoro-config">
+        <div class="config-item">
+          <label>Trabajo (min)</label>
+          <input type="number" id="workMin" min="5" max="120" value="45">
+        </div>
+        <div class="config-item">
+          <label>Descanso (min)</label>
+          <input type="number" id="breakMin" min="1" max="60" value="15">
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: CALENDAR -->
+  <main class="panel-center">
+    <div class="calendar-header">
+      <div>
+        <div class="calendar-title">El <em>calendario</em></div>
+      </div>
+      <div class="calendar-meta">
+        <div>Vista semanal</div>
+        <div class="big" id="monthDisplay">— — —</div>
+      </div>
+    </div>
+    <div class="weeks-viewport" id="weeksViewport"></div>
+  </main>
+
+  <!-- RIGHT: STATS -->
+  <aside class="panel-right">
+    <div class="stat-block">
+      <div class="stat-label">Racha actual</div>
+      <div class="streak-display">
+        <span class="streak-num" id="streakNum">0</span>
+        <span class="streak-unit">días consecutivos</span>
+      </div>
+    </div>
+
+    <div class="stat-block">
+      <div class="stat-label">Esta semana · por materia</div>
+      <div class="subject-stats" id="subjectStats"></div>
+    </div>
+
+    <div class="stat-block">
+      <div class="stat-label">Histórico total</div>
+      <div class="streak-display">
+        <span class="streak-num" id="totalHours" style="font-size:48px;">0</span>
+        <span class="streak-unit">horas estudiadas</span>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- DAY DETAIL MODAL -->
+<div class="day-modal" id="dayModal">
+  <div class="day-modal-inner">
+    <button class="modal-close" id="modalClose">×</button>
+    <div class="modal-date" id="modalDate">— — —</div>
+    <div class="modal-day-name" id="modalDayName">Día</div>
+    <div class="modal-total"><span id="modalTotal">0.0</span><span class="unit">horas</span></div>
+
+    <div class="modal-section-label">Por materia</div>
+    <div class="subj-breakdown" id="modalSubjects"></div>
+
+    <div class="modal-section-label">Sesiones del día</div>
+    <div class="session-list" id="modalSessions"></div>
+  </div>
+</div>
+
+<!-- POMODORO BELL MODAL -->
+<div class="bell-modal" id="bellModal">
+  <div class="bell-inner">
+    <div class="bell-icon">∗</div>
+    <div class="bell-title" id="bellTitle">Tiempo de descanso</div>
+    <div class="bell-msg" id="bellMsg">Trabajaste tus 45 minutos. ¿Qué querés hacer?</div>
+    <div class="bell-actions" id="bellActions"></div>
+    <div class="bell-timer" id="bellTimer">Auto-pausa en 120s</div>
+  </div>
+</div>
+
+<!-- SUBJECT MODAL -->
+<div class="day-modal" id="subjModal">
+  <div class="subj-modal-inner">
+    <button class="modal-close" id="subjModalClose">×</button>
+    <h3>Nueva materia</h3>
+    <div class="subj-form">
+      <input type="text" id="newSubjName" placeholder="Ej: Programación I" maxlength="40">
+      <div>
+        <div class="stat-label" style="margin-bottom:8px;">Color</div>
+        <div class="color-options" id="colorOpts"></div>
+      </div>
+      <button class="btn accent" id="addSubjBtn">Agregar materia</button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm-modal" id="confirmModal">
+  <div class="confirm-inner">
+    <h3 id="confirmTitle">Confirmar</h3>
+    <p id="confirmMessage">¿Estás seguro?</p>
+    <div class="confirm-actions">
+      <button class="btn ghost" id="confirmCancel">Cancelar</button>
+      <button class="btn" id="confirmOk">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =============== THEME ===============
+const THEME_KEY = 'bitacora_theme';
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  try { localStorage.setItem(THEME_KEY, theme); } catch(e){}
+}
+(function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch(e){}
+  if (saved === 'light' || saved === 'dark') {
+    applyTheme(saved);
+  } else {
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    applyTheme(prefersDark ? 'dark' : 'light');
+  }
+})();
+document.getElementById('themeToggle').addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+});
+
+// =============== STATE ===============
+const COLORS = ['#c2410c','#7c2d12','#4d7c0f','#1e40af','#7e22ce','#be185d','#0f766e','#a16207'];
+
+const state = {
+  subjects: [
+    { id: 's1', name: 'Programación', color: '#c2410c' },
+    { id: 's2', name: 'Matemática', color: '#1e40af' },
+    { id: 's3', name: 'Sistemas Op.', color: '#4d7c0f' }
+  ],
+  activeSubjectId: 's1',
+  sessions: [],       // { id, subjectId, date (YYYY-MM-DD), startTs, endTs, durationMs }
+  weekTarget: 30,
+  pomodoro: { workMin: 45, breakMin: 15 },
+  timer: {
+    running: false,
+    paused: false,
+    phase: 'idle',    // 'work' | 'break' | 'idle'
+    remainingMs: 45*60*1000,
+    totalMs: 45*60*1000,
+    currentSubjectId: null,
+    sessionStartTs: null,
+    accumulatedMs: 0,  // accumulated work time in current session (across pauses)
+  }
+};
+
+// =============== STORAGE ===============
+const LS_KEY = 'bitacora_v1';
+function save() {
+  try {
+    const toSave = {
+      subjects: state.subjects,
+      sessions: state.sessions,
+      weekTarget: state.weekTarget,
+      pomodoro: state.pomodoro,
+      activeSubjectId: state.activeSubjectId
+    };
+    localStorage.setItem(LS_KEY, JSON.stringify(toSave));
+  } catch(e) { console.warn('no se pudo guardar', e); }
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    Object.assign(state, {
+      subjects: data.subjects || state.subjects,
+      sessions: data.sessions || [],
+      weekTarget: data.weekTarget || 30,
+      pomodoro: data.pomodoro || state.pomodoro,
+      activeSubjectId: data.activeSubjectId || state.subjects[0]?.id
+    });
+  } catch(e) { console.warn('no se pudo cargar', e); }
+}
+load();
+
+// =============== HELPERS ===============
+function pad(n) { return n < 10 ? '0'+n : ''+n; }
+function fmtTime(ms) {
+  const total = Math.max(0, Math.floor(ms/1000));
+  const m = Math.floor(total/60);
+  const s = total % 60;
+  return pad(m)+':'+pad(s);
+}
+function fmtDate(d) {
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+}
+function startOfWeek(d) {  // Sunday-start
+  const x = new Date(d);
+  x.setHours(0,0,0,0);
+  x.setDate(x.getDate() - x.getDay());
+  return x;
+}
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate()+n); return x; }
+function isSameDay(a,b) { return fmtDate(a) === fmtDate(b); }
+
+function getSubject(id) { return state.subjects.find(s=>s.id===id); }
+
+function hoursForDate(dateStr) {
+  return state.sessions
+    .filter(s => s.date === dateStr)
+    .reduce((sum,s) => sum + s.durationMs, 0) / 3600000;
+}
+function hoursForWeek(weekStart) {
+  let total = 0;
+  for (let i=0; i<7; i++) {
+    total += hoursForDate(fmtDate(addDays(weekStart, i)));
+  }
+  return total;
+}
+function hoursBySubjectForWeek(weekStart) {
+  const map = {};
+  state.subjects.forEach(s => map[s.id] = 0);
+  for (let i=0; i<7; i++) {
+    const dStr = fmtDate(addDays(weekStart, i));
+    state.sessions.filter(s => s.date === dStr).forEach(s => {
+      if (map[s.subjectId] !== undefined) map[s.subjectId] += s.durationMs / 3600000;
+    });
+  }
+  return map;
+}
+function totalHoursAll() {
+  return state.sessions.reduce((sum,s)=>sum + s.durationMs, 0) / 3600000;
+}
+function currentStreak() {
+  let streak = 0;
+  let d = new Date(); d.setHours(0,0,0,0);
+  while (hoursForDate(fmtDate(d)) > 0) {
+    streak++;
+    d = addDays(d, -1);
+  }
+  return streak;
+}
+function daysSinceSubject(subjId) {
+  const sList = state.sessions.filter(s=>s.subjectId===subjId).sort((a,b)=>b.date.localeCompare(a.date));
+  if (sList.length === 0) return null;
+  const last = new Date(sList[0].date + 'T00:00:00');
+  const today = new Date(); today.setHours(0,0,0,0);
+  return Math.floor((today - last) / 86400000);
+}
+
+// =============== TOAST ===============
+const toastEl = document.getElementById('toast');
+let toastTimer;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>toastEl.classList.remove('show'), 2400);
+}
+
+// =============== AUDIO (bell) ===============
+let audioCtx;
+function bell() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    [880, 1320].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, now + i*0.1);
+      g.gain.linearRampToValueAtTime(0.2, now + i*0.1 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i*0.1 + 1.5);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + i*0.1);
+      osc.stop(now + i*0.1 + 1.6);
+    });
+  } catch(e) {}
+}
+
+// =============== RENDER: SUBJECTS ===============
+function renderSubjects() {
+  const list = document.getElementById('subjectList');
+  list.innerHTML = '';
+  state.subjects.forEach(s => {
+    const chip = document.createElement('div');
+    chip.className = 'subject-chip' + (s.id === state.activeSubjectId ? ' active' : '');
+    chip.setAttribute('role', 'button');
+    chip.setAttribute('tabindex', '0');
+    chip.innerHTML = `<span class="subject-dot" style="background:${s.color}"></span><span class="subject-name">${escapeHtml(s.name)}</span>`;
+
+    // remove button only shown if more than 1 subject exists
+    if (state.subjects.length > 1) {
+      const rm = document.createElement('button');
+      rm.className = 'subject-remove';
+      rm.innerHTML = '×';
+      rm.title = 'Eliminar materia';
+      rm.onclick = (ev) => {
+        ev.stopPropagation();
+        confirmRemoveSubject(s);
+      };
+      chip.appendChild(rm);
+    }
+
+    chip.onclick = () => {
+      state.activeSubjectId = s.id;
+      save();
+      renderSubjects();
+    };
+    chip.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chip.click(); }
+    };
+    list.appendChild(chip);
+  });
+  const addBtn = document.createElement('button');
+  addBtn.className = 'subject-chip subject-add';
+  addBtn.textContent = '+ agregar';
+  addBtn.onclick = openSubjectModal;
+  list.appendChild(addBtn);
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+// =============== CONFIRM MODAL ===============
+const confirmModal = document.getElementById('confirmModal');
+const confirmTitle = document.getElementById('confirmTitle');
+const confirmMessage = document.getElementById('confirmMessage');
+const confirmOk = document.getElementById('confirmOk');
+const confirmCancel = document.getElementById('confirmCancel');
+let confirmCallback = null;
+
+function openConfirmModal({ title, message, confirmLabel = 'Confirmar', danger = false, onConfirm }) {
+  confirmTitle.textContent = title;
+  confirmMessage.textContent = message;
+  confirmOk.textContent = confirmLabel;
+  confirmOk.className = 'btn ' + (danger ? 'danger' : 'accent');
+  confirmCallback = onConfirm;
+  confirmModal.classList.add('open');
+}
+function closeConfirmModal() {
+  confirmModal.classList.remove('open');
+  confirmCallback = null;
+}
+confirmCancel.onclick = closeConfirmModal;
+confirmOk.onclick = () => {
+  if (confirmCallback) confirmCallback();
+  closeConfirmModal();
+};
+confirmModal.onclick = (e) => { if (e.target === confirmModal) closeConfirmModal(); };
+
+function confirmRemoveSubject(subject) {
+  const sessionCount = state.sessions.filter(s => s.subjectId === subject.id).length;
+  openConfirmModal({
+    title: 'Eliminar materia',
+    message: sessionCount > 0
+      ? `¿Eliminar "${subject.name}"? Se perderán ${sessionCount} sesión${sessionCount === 1 ? '' : 'es'} de estudio registrada${sessionCount === 1 ? '' : 's'}.`
+      : `¿Eliminar "${subject.name}"?`,
+    confirmLabel: 'Eliminar',
+    danger: true,
+    onConfirm: () => {
+      // remove subject and its sessions
+      state.sessions = state.sessions.filter(s => s.subjectId !== subject.id);
+      state.subjects = state.subjects.filter(s => s.id !== subject.id);
+      if (state.activeSubjectId === subject.id) {
+        state.activeSubjectId = state.subjects[0]?.id || null;
+      }
+      // if timer is running on this subject, stop it without committing
+      if (state.timer.currentSubjectId === subject.id) {
+        stopTimer(false);
+      }
+      save();
+      renderAll();
+      toast(`Materia "${subject.name}" eliminada`);
+    }
+  });
+}
+
+// =============== RENDER: TIMER ===============
+const timerDisplay = document.getElementById('timerDisplay');
+const timerPhase = document.getElementById('timerPhase');
+const timerCard = document.getElementById('timerCard');
+const timerProgress = document.getElementById('timerProgress');
+const btnStart = document.getElementById('btnStart');
+const btnPause = document.getElementById('btnPause');
+const btnStop = document.getElementById('btnStop');
+
+function renderTimer() {
+  timerDisplay.textContent = fmtTime(state.timer.remainingMs);
+  const total = state.timer.totalMs;
+  const ratio = total > 0 ? (total - state.timer.remainingMs) / total : 0;
+  const dashOffset = 691.15 * (1 - ratio);
+  timerProgress.setAttribute('stroke-dashoffset', dashOffset);
+
+  timerCard.classList.toggle('running', state.timer.running && state.timer.phase === 'work');
+  timerCard.classList.toggle('break', state.timer.running && state.timer.phase === 'break');
+
+  if (state.timer.phase === 'work') timerPhase.textContent = 'Trabajando · ' + (getSubject(state.timer.currentSubjectId)?.name || '');
+  else if (state.timer.phase === 'break') timerPhase.textContent = 'Descanso';
+  else timerPhase.textContent = 'Listo para empezar';
+
+  btnStart.disabled = state.timer.running && !state.timer.paused;
+  btnPause.disabled = !state.timer.running;
+  btnStop.disabled = !state.timer.running;
+  btnStart.textContent = state.timer.paused ? 'Reanudar' : (state.timer.phase === 'idle' ? 'Iniciar' : 'Reanudar');
+}
+
+// =============== TIMER LOGIC ===============
+let timerInterval = null;
+let lastTick = null;
+
+function startTimer() {
+  if (!state.timer.currentSubjectId) {
+    state.timer.currentSubjectId = state.activeSubjectId;
+  }
+  if (state.timer.phase === 'idle') {
+    state.timer.phase = 'work';
+    state.timer.totalMs = state.pomodoro.workMin * 60 * 1000;
+    state.timer.remainingMs = state.timer.totalMs;
+    state.timer.currentSubjectId = state.activeSubjectId;
+    state.timer.sessionStartTs = Date.now();
+    state.timer.accumulatedMs = 0;
+  }
+  state.timer.running = true;
+  state.timer.paused = false;
+  lastTick = Date.now();
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(tick, 250);
+  renderTimer();
+}
+function pauseTimer() {
+  state.timer.running = true;  // still considered active session
+  state.timer.paused = true;
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  renderTimer();
+}
+function stopTimer(commit = true) {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  if (commit && state.timer.phase === 'work' && state.timer.accumulatedMs > 30000) {
+    recordSession(state.timer.currentSubjectId, state.timer.accumulatedMs);
+  }
+  state.timer.running = false;
+  state.timer.paused = false;
+  state.timer.phase = 'idle';
+  state.timer.remainingMs = state.pomodoro.workMin * 60 * 1000;
+  state.timer.totalMs = state.timer.remainingMs;
+  state.timer.accumulatedMs = 0;
+  renderTimer();
+  renderAll();
+}
+function tick() {
+  if (state.timer.paused) return;
+  const now = Date.now();
+  const dt = now - lastTick;
+  lastTick = now;
+  state.timer.remainingMs -= dt;
+  if (state.timer.phase === 'work') state.timer.accumulatedMs += dt;
+  if (state.timer.remainingMs <= 0) {
+    state.timer.remainingMs = 0;
+    onPhaseEnd();
+    return;
+  }
+  renderTimer();
+}
+
+function onPhaseEnd() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  state.timer.paused = true;
+  bell();
+  if (state.timer.phase === 'work') {
+    openBellModal('work-end');
+  } else {
+    openBellModal('break-end');
+  }
+}
+
+function recordSession(subjectId, durationMs) {
+  const now = new Date();
+  state.sessions.push({
+    id: 'ss_' + Date.now(),
+    subjectId,
+    date: fmtDate(now),
+    startTs: state.timer.sessionStartTs || (Date.now() - durationMs),
+    endTs: Date.now(),
+    durationMs
+  });
+  save();
+  const mins = Math.round(durationMs / 60000);
+  toast(`+${mins} min registrados · ${getSubject(subjectId)?.name || ''}`);
+}
+
+// =============== BELL MODAL (presence check) ===============
+const bellModal = document.getElementById('bellModal');
+const bellTitle = document.getElementById('bellTitle');
+const bellMsg = document.getElementById('bellMsg');
+const bellActions = document.getElementById('bellActions');
+const bellTimer = document.getElementById('bellTimer');
+let bellCountdown = null;
+let bellAutoPauseTimeout = null;
+
+function openBellModal(kind) {
+  bellActions.innerHTML = '';
+  bellModal.classList.add('open');
+  let secs = 120;
+  bellTimer.textContent = `Auto-pausa en ${secs}s`;
+
+  const cleanup = () => {
+    clearInterval(bellCountdown);
+    clearTimeout(bellAutoPauseTimeout);
+    bellModal.classList.remove('open');
+  };
+
+  bellCountdown = setInterval(() => {
+    secs--;
+    bellTimer.textContent = `Auto-pausa en ${secs}s`;
+    if (secs <= 0) {
+      bellTimer.textContent = `Sesión pausada por inactividad`;
+      clearInterval(bellCountdown);
+    }
+  }, 1000);
+
+  bellAutoPauseTimeout = setTimeout(() => {
+    // user didn't respond — commit work done so far and stop
+    cleanup();
+    if (state.timer.phase === 'work') {
+      stopTimer(true);
+      toast('Sin respuesta · sesión cerrada');
+    } else {
+      stopTimer(false);
+    }
+  }, 120000);
+
+  if (kind === 'work-end') {
+    bellTitle.textContent = 'Tiempo de descanso';
+    bellMsg.textContent = `Trabajaste ${state.pomodoro.workMin} minutos en ${getSubject(state.timer.currentSubjectId)?.name || ''}. ¿Qué hacés?`;
+
+    const mkBtn = (label, cls, fn) => {
+      const b = document.createElement('button');
+      b.className = 'btn ' + cls;
+      b.textContent = label;
+      b.onclick = () => { cleanup(); fn(); };
+      bellActions.appendChild(b);
+    };
+    mkBtn('Tomar descanso (' + state.pomodoro.breakMin + ' min)', 'accent', () => {
+      // commit the work and start break
+      recordSession(state.timer.currentSubjectId, state.timer.accumulatedMs);
+      state.timer.accumulatedMs = 0;
+      state.timer.phase = 'break';
+      state.timer.totalMs = state.pomodoro.breakMin * 60 * 1000;
+      state.timer.remainingMs = state.timer.totalMs;
+      state.timer.paused = false;
+      lastTick = Date.now();
+      timerInterval = setInterval(tick, 250);
+      renderTimer();
+      renderAll();
+    });
+    mkBtn('Seguir 15 min más', 'ghost', () => {
+      // extend work
+      state.timer.totalMs = 15 * 60 * 1000;
+      state.timer.remainingMs = state.timer.totalMs;
+      state.timer.paused = false;
+      lastTick = Date.now();
+      timerInterval = setInterval(tick, 250);
+      renderTimer();
+    });
+    mkBtn('Terminar sesión', 'ghost', () => {
+      stopTimer(true);
+    });
+  } else {
+    bellTitle.textContent = '¿Volvemos al ruedo?';
+    bellMsg.textContent = `Descansaste ${state.pomodoro.breakMin} minutos. ¿Seguimos estudiando?`;
+
+    const b1 = document.createElement('button');
+    b1.className = 'btn accent';
+    b1.textContent = 'Volver a estudiar';
+    b1.onclick = () => {
+      cleanup();
+      state.timer.phase = 'work';
+      state.timer.totalMs = state.pomodoro.workMin * 60 * 1000;
+      state.timer.remainingMs = state.timer.totalMs;
+      state.timer.accumulatedMs = 0;
+      state.timer.sessionStartTs = Date.now();
+      state.timer.paused = false;
+      lastTick = Date.now();
+      timerInterval = setInterval(tick, 250);
+      renderTimer();
+    };
+    bellActions.appendChild(b1);
+
+    const b2 = document.createElement('button');
+    b2.className = 'btn ghost';
+    b2.textContent = 'Terminar por hoy';
+    b2.onclick = () => { cleanup(); stopTimer(false); };
+    bellActions.appendChild(b2);
+  }
+}
+
+btnStart.onclick = startTimer;
+btnPause.onclick = pauseTimer;
+btnStop.onclick = () => stopTimer(true);
+
+document.getElementById('workMin').addEventListener('change', e => {
+  state.pomodoro.workMin = Math.max(5, Math.min(120, +e.target.value || 45));
+  e.target.value = state.pomodoro.workMin;
+  if (state.timer.phase === 'idle') {
+    state.timer.totalMs = state.pomodoro.workMin * 60 * 1000;
+    state.timer.remainingMs = state.timer.totalMs;
+    renderTimer();
+  }
+  save();
+});
+document.getElementById('breakMin').addEventListener('change', e => {
+  state.pomodoro.breakMin = Math.max(1, Math.min(60, +e.target.value || 15));
+  e.target.value = state.pomodoro.breakMin;
+  save();
+});
+
+// =============== WEEKLY GOAL ===============
+const weekTargetInput = document.getElementById('weekTarget');
+weekTargetInput.value = state.weekTarget;
+document.getElementById('weekTargetDisplay').textContent = state.weekTarget;
+weekTargetInput.addEventListener('change', e => {
+  state.weekTarget = Math.max(1, Math.min(80, +e.target.value || 30));
+  e.target.value = state.weekTarget;
+  document.getElementById('weekTargetDisplay').textContent = state.weekTarget;
+  save();
+  renderGoal();
+});
+
+function renderGoal() {
+  const wk = startOfWeek(new Date());
+  const h = hoursForWeek(wk);
+  document.getElementById('weekHours').textContent = h.toFixed(1);
+  const pct = Math.min(100, (h / state.weekTarget) * 100);
+  document.getElementById('goalBar').style.width = pct + '%';
+}
+
+// =============== CALENDAR ===============
+const viewport = document.getElementById('weeksViewport');
+const WEEKS_BEFORE = 12;
+const WEEKS_AFTER = 12;
+const MONTHS_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const MONTHS_ES_SHORT = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const DAYS_ES = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const DAYS_ES_FULL = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+
+function buildCalendar() {
+  viewport.innerHTML = '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const thisWeekStart = startOfWeek(today);
+
+  for (let i = -WEEKS_BEFORE; i <= WEEKS_AFTER; i++) {
+    const weekStart = addDays(thisWeekStart, i*7);
+    const row = document.createElement('div');
+    row.className = 'week-row';
+    row.dataset.weekStart = fmtDate(weekStart);
+
+    // week label
+    const label = document.createElement('div');
+    label.className = 'week-label';
+    const weekEnd = addDays(weekStart, 6);
+    const sameMonth = weekStart.getMonth() === weekEnd.getMonth();
+    const topLine = sameMonth
+      ? `${weekStart.getDate()} – ${weekEnd.getDate()}`
+      : `${weekStart.getDate()} ${MONTHS_ES_SHORT[weekStart.getMonth()]} – ${weekEnd.getDate()} ${MONTHS_ES_SHORT[weekEnd.getMonth()]}`;
+    const subLine = sameMonth
+      ? `${MONTHS_ES_SHORT[weekStart.getMonth()]} · ${weekStart.getFullYear()}`
+      : `${weekStart.getFullYear()}`;
+    label.innerHTML = `<div class="range-top">${topLine}</div>
+      <div class="range-sub">${subLine}</div>`;
+    label.title = 'Click para centrar esta semana';
+    label.onclick = () => goToWeek(row);
+    row.appendChild(label);
+
+    for (let d=0; d<7; d++) {
+      const day = addDays(weekStart, d);
+      const cell = document.createElement('div');
+      cell.className = 'day-cell';
+      cell.dataset.date = fmtDate(day);
+      if (isSameDay(day, today)) cell.classList.add('today');
+      if (day > today) cell.classList.add('future');
+      cell.innerHTML = renderDayCell(day);
+      cell.onclick = (ev) => openDayModal(day, ev.currentTarget);
+      row.appendChild(cell);
+    }
+
+    viewport.appendChild(row);
+  }
+
+  // scroll to current week
+  setTimeout(() => {
+    const current = viewport.querySelector(`[data-week-start="${fmtDate(thisWeekStart)}"]`);
+    if (current) {
+      current.scrollIntoView({ block: 'center', behavior: 'instant' });
+      updateFocus();
+    }
+  }, 50);
+}
+
+function renderDayCell(day) {
+  const dStr = fmtDate(day);
+  const h = hoursForDate(dStr);
+  const dayN = day.getDay();
+  // bars: 5 segments based on hours (cap at 5h for visual)
+  const filled = Math.min(5, Math.round(h));
+  let bars = '';
+  for (let i=0; i<5; i++) bars += `<div class="day-bar ${i < filled ? 'filled' : ''}"></div>`;
+  return `
+    <div class="day-top">
+      <span class="day-name">${DAYS_ES[dayN]}</span>
+      <span class="day-num">${day.getDate()}</span>
+    </div>
+    <div class="day-hours">${h > 0 ? h.toFixed(1)+'h' : ''}</div>
+    <div class="day-bars">${bars}</div>
+  `;
+}
+
+function updateFocus() {
+  const rows = [...viewport.querySelectorAll('.week-row')];
+  const vpRect = viewport.getBoundingClientRect();
+  const center = vpRect.top + vpRect.height/2;
+  let closest = null, closestDist = Infinity;
+  rows.forEach(r => {
+    const rect = r.getBoundingClientRect();
+    const rCenter = rect.top + rect.height/2;
+    const dist = Math.abs(center - rCenter);
+    r.classList.remove('focused','adjacent');
+    if (dist < closestDist) { closestDist = dist; closest = r; }
+  });
+  if (closest) {
+    closest.classList.add('focused');
+    const idx = rows.indexOf(closest);
+    if (rows[idx-1]) rows[idx-1].classList.add('adjacent');
+    if (rows[idx+1]) rows[idx+1].classList.add('adjacent');
+    // update month display
+    const ws = new Date(closest.dataset.weekStart + 'T00:00:00');
+    document.getElementById('monthDisplay').textContent =
+      MONTHS_ES[ws.getMonth()] + ' ' + ws.getFullYear();
+  }
+}
+
+let scrollTimer = null;
+viewport.addEventListener('scroll', () => {
+  if (scrollTimer) cancelAnimationFrame(scrollTimer);
+  scrollTimer = requestAnimationFrame(updateFocus);
+});
+
+function goToWeek(rowEl) {
+  if (!rowEl) return;
+  rowEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function goToAdjacent(direction) {
+  // direction: -1 (up/previous) or +1 (down/next)
+  const rows = [...viewport.querySelectorAll('.week-row')];
+  const focused = viewport.querySelector('.week-row.focused');
+  if (!focused) return;
+  const idx = rows.indexOf(focused);
+  const target = rows[idx + direction];
+  if (target) goToWeek(target);
+}
+
+// =============== DAY MODAL ===============
+const dayModal = document.getElementById('dayModal');
+const dayModalInner = dayModal.querySelector('.day-modal-inner');
+
+function openDayModal(day, originEl) {
+  const dStr = fmtDate(day);
+  const sessions = state.sessions.filter(s => s.date === dStr).sort((a,b)=>a.startTs-b.startTs);
+  const totalH = sessions.reduce((sum,s)=>sum+s.durationMs,0) / 3600000;
+
+  document.getElementById('modalDate').textContent =
+    `${pad(day.getDate())} · ${MONTHS_ES[day.getMonth()]} · ${day.getFullYear()}`;
+  document.getElementById('modalDayName').textContent = DAYS_ES_FULL[day.getDay()];
+  document.getElementById('modalTotal').textContent = totalH.toFixed(1);
+
+  // breakdown by subject
+  const breakdown = {};
+  sessions.forEach(s => {
+    breakdown[s.subjectId] = (breakdown[s.subjectId] || 0) + s.durationMs;
+  });
+  const subjEl = document.getElementById('modalSubjects');
+  if (Object.keys(breakdown).length === 0) {
+    subjEl.innerHTML = '<div class="modal-empty">Nada registrado este día.</div>';
+  } else {
+    subjEl.innerHTML = Object.entries(breakdown)
+      .sort((a,b) => b[1]-a[1])
+      .map(([sid,ms]) => {
+        const sub = getSubject(sid);
+        const h = ms/3600000;
+        return `<div class="subj-row">
+          <span class="dot" style="background:${sub?.color||'#999'}"></span>
+          <span class="name">${sub?.name || 'desconocida'}</span>
+          <span class="time">${h.toFixed(2)} h</span>
+        </div>`;
+      }).join('');
+  }
+
+  // sessions list
+  const sessEl = document.getElementById('modalSessions');
+  if (sessions.length === 0) {
+    sessEl.innerHTML = '<div class="modal-empty">Sin sesiones aún.</div>';
+  } else {
+    sessEl.innerHTML = sessions.map(s => {
+      const start = new Date(s.startTs);
+      const end = new Date(s.endTs);
+      const sub = getSubject(s.subjectId);
+      const mins = Math.round(s.durationMs / 60000);
+      return `<div class="session-row" style="border-left-color:${sub?.color||'#999'}">
+        <span class="session-time">${pad(start.getHours())}:${pad(start.getMinutes())} → ${pad(end.getHours())}:${pad(end.getMinutes())}</span>
+        <span class="session-subj">${sub?.name || '—'}</span>
+        <span class="session-dur">${mins}m</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Position the modal exactly over the clicked day cell as the animation start
+  if (originEl) {
+    const rect = originEl.getBoundingClientRect();
+    dayModalInner.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
+    dayModalInner.style.width = rect.width + 'px';
+    dayModalInner.style.height = rect.height + 'px';
+  } else {
+    dayModalInner.style.transform = `translate(${(window.innerWidth - 100)/2}px, ${(window.innerHeight - 80)/2}px)`;
+    dayModalInner.style.width = '100px';
+    dayModalInner.style.height = '80px';
+  }
+
+  // Compute the target center position based on viewport
+  const targetW = Math.min(560, window.innerWidth * 0.92);
+  const targetH = Math.min(560, window.innerHeight * 0.82);
+  const targetX = (window.innerWidth - targetW) / 2;
+  const targetY = (window.innerHeight - targetH) / 2;
+  dayModalInner.style.setProperty('--target-transform', `translate(${targetX}px, ${targetY}px)`);
+  dayModalInner.style.setProperty('--target-width', targetW + 'px');
+  dayModalInner.style.setProperty('--target-height', targetH + 'px');
+
+  // Restart animation (remove + reflow + re-add open class)
+  dayModal.classList.remove('open', 'closing');
+  void dayModal.offsetWidth;
+  dayModal.classList.add('open');
+}
+
+function closeDayModal() {
+  if (!dayModal.classList.contains('open')) return;
+  dayModal.classList.add('closing');
+  setTimeout(() => {
+    dayModal.classList.remove('open', 'closing');
+    dayModalInner.style.width = '';
+    dayModalInner.style.height = '';
+    dayModalInner.style.transform = '';
+  }, 400);
+}
+document.getElementById('modalClose').onclick = closeDayModal;
+dayModal.onclick = (e) => { if (e.target === dayModal) closeDayModal(); };
+
+// =============== STATS PANEL ===============
+function renderStats() {
+  document.getElementById('streakNum').textContent = currentStreak();
+  document.getElementById('totalHours').textContent = totalHoursAll().toFixed(1);
+
+  const wk = startOfWeek(new Date());
+  const bySub = hoursBySubjectForWeek(wk);
+  const maxH = Math.max(...Object.values(bySub), 1);
+
+  const statsEl = document.getElementById('subjectStats');
+  statsEl.innerHTML = state.subjects.map(s => {
+    const h = bySub[s.id] || 0;
+    const pct = (h / maxH) * 100;
+    const days = daysSinceSubject(s.id);
+    const warn = (days !== null && days >= 7) ? `<div class="subj-stat-warn">⚠ ${days} días sin tocar</div>` : '';
+    return `<div class="subj-stat">
+      <div class="subj-stat-head">
+        <span class="subj-stat-name">
+          <span class="subject-dot" style="background:${s.color}"></span>${s.name}
+        </span>
+        <span class="subj-stat-hours">${h.toFixed(1)}h</span>
+      </div>
+      <div class="subj-stat-bar"><div class="subj-stat-fill" style="width:${pct}%;background:${s.color}"></div></div>
+      ${warn}
+    </div>`;
+  }).join('');
+}
+
+// =============== SUBJECT MODAL ===============
+const subjModal = document.getElementById('subjModal');
+const newSubjName = document.getElementById('newSubjName');
+const colorOpts = document.getElementById('colorOpts');
+let pickedColor = COLORS[0];
+
+function openSubjectModal() {
+  pickedColor = COLORS[state.subjects.length % COLORS.length];
+  newSubjName.value = '';
+  colorOpts.innerHTML = COLORS.map(c =>
+    `<div class="color-opt ${c===pickedColor?'selected':''}" data-color="${c}" style="background:${c}"></div>`
+  ).join('');
+  colorOpts.querySelectorAll('.color-opt').forEach(el => {
+    el.onclick = () => {
+      pickedColor = el.dataset.color;
+      colorOpts.querySelectorAll('.color-opt').forEach(e => e.classList.remove('selected'));
+      el.classList.add('selected');
+    };
+  });
+  subjModal.classList.add('open');
+  setTimeout(()=>newSubjName.focus(), 100);
+}
+document.getElementById('subjModalClose').onclick = () => subjModal.classList.remove('open');
+subjModal.onclick = (e) => { if (e.target === subjModal) subjModal.classList.remove('open'); };
+document.getElementById('addSubjBtn').onclick = () => {
+  const name = newSubjName.value.trim();
+  if (!name) { newSubjName.focus(); return; }
+  const newSub = { id: 's_'+Date.now(), name, color: pickedColor };
+  state.subjects.push(newSub);
+  state.activeSubjectId = newSub.id;
+  save();
+  subjModal.classList.remove('open');
+  renderAll();
+  toast(`Materia "${name}" agregada`);
+};
+
+// =============== MASTER RENDER ===============
+function renderAll() {
+  renderSubjects();
+  renderTimer();
+  renderGoal();
+  renderStats();
+  // refresh calendar day cells without full rebuild
+  document.querySelectorAll('.day-cell').forEach(cell => {
+    const day = new Date(cell.dataset.date + 'T00:00:00');
+    cell.innerHTML = renderDayCell(day);
+  });
+}
+
+// init
+buildCalendar();
+renderAll();
+
+// keep stats fresh
+setInterval(renderGoal, 30000);
+
+// keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const modalOpen = dayModal.classList.contains('open') || subjModal.classList.contains('open') || confirmModal.classList.contains('open');
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!state.timer.running || state.timer.paused) startTimer();
+    else pauseTimer();
+  }
+  if (e.key === 'ArrowDown') {
+    if (modalOpen) return;
+    e.preventDefault();
+    goToAdjacent(1);
+  }
+  if (e.key === 'ArrowUp') {
+    if (modalOpen) return;
+    e.preventDefault();
+    goToAdjacent(-1);
+  }
+  if (e.key === 'Escape') {
+    closeDayModal();
+    subjModal.classList.remove('open');
+    closeConfirmModal();
+  }
+});
+</script>
+</body>
+</html>
